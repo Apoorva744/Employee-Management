@@ -1,0 +1,429 @@
+1. ORGANISATIONS
+
+universities
+    id (PRIMARY KEY)
+    name
+    code (UNIQUE)
+    domain
+    state
+    status
+    created_at
+
+councils
+    id (PRIMARY KEY)
+    name
+    code (UNIQUE)
+    state
+    status
+    created_at
+
+institutions
+    id (PRIMARY KEY)
+    university_id (FOREIGN KEY -> universities)
+    council_id (FOREIGN KEY -> councils)
+    code (UNIQUE)
+    name
+    city
+    affiliation_effective
+    status
+    created_at
+
+licences
+    id (PRIMARY KEY)
+    university_id (FOREIGN KEY -> universities)
+    plan
+    seats
+    storage_gb
+    starts_on
+    ends_on
+
+university_onboarding_steps
+    university_id (PRIMARY KEY (together with the other key field), FOREIGN KEY -> universities)
+    step (PRIMARY KEY (together with the other key field))
+    done_at
+
+2. USERS AND LOGIN
+
+users
+    id (PRIMARY KEY)
+    role
+    full_name
+    email
+    mobile
+    password_hash
+    status
+    mfa_enabled
+    university_id (FOREIGN KEY -> universities)
+    council_id (FOREIGN KEY -> councils)
+    institution_id (FOREIGN KEY -> institutions)
+    last_active_at
+    created_at
+
+student_profiles
+    user_id (PRIMARY KEY, FOREIGN KEY -> users)
+    roll_no
+    programme
+    batch_year
+    -- UNIQUE together: roll_no
+
+faculty_profiles
+    user_id (PRIMARY KEY, FOREIGN KEY -> users)
+    subject
+    designation
+
+pharmacist_profiles
+    user_id (PRIMARY KEY, FOREIGN KEY -> users)
+    registration_no (UNIQUE)
+    prts_id
+    registration_status
+    valid_until
+
+user_invitations
+    id (PRIMARY KEY)
+    user_id (FOREIGN KEY -> users)
+    invited_by (FOREIGN KEY -> users)
+    token_hash
+    invited_at
+    accepted_at
+
+login_otps
+    id (PRIMARY KEY)
+    user_id (FOREIGN KEY -> users)
+    code_hash
+    expires_at
+    tries_left
+    used_at
+
+user_passkeys
+    id (PRIMARY KEY)
+    user_id (FOREIGN KEY -> users)
+    credential_id (UNIQUE)
+    public_key
+    created_at
+
+3. CONTENT LIBRARY
+
+subjects
+    id (PRIMARY KEY)
+    university_id (FOREIGN KEY -> universities)
+    programme
+    year
+    semester
+    name
+    -- UNIQUE together: university_id, programme, semester, name
+
+content_items
+    id (PRIMARY KEY)
+    kind
+    title
+    description
+    subject_id (FOREIGN KEY -> subjects)
+    video_type
+    linked_model_id (FOREIGN KEY -> content_items)
+    author
+    file_url
+    size_bytes
+    duration_sec
+    counts_ce_credit
+    visible_to
+    is_published
+    owner_university_id (FOREIGN KEY -> universities)
+    owner_institution_id (FOREIGN KEY -> institutions)
+    uploaded_by (FOREIGN KEY -> users)
+    created_at
+
+content_views
+    id (PRIMARY KEY)
+    content_id (FOREIGN KEY -> content_items)
+    user_id (FOREIGN KEY -> users)
+    watch_seconds
+    viewed_at
+
+elibrary_requests
+    id (PRIMARY KEY)
+    requested_by (FOREIGN KEY -> users)
+    title
+    kind
+    subject
+    reason
+    status
+    created_at
+
+4. COURSE BUILDER AND APPROVAL
+
+topics
+    id (PRIMARY KEY)
+    subject_id (FOREIGN KEY -> subjects)
+    title
+    prerequisite_id (FOREIGN KEY -> topics)
+    created_by (FOREIGN KEY -> users)
+
+topic_authors
+    topic_id (PRIMARY KEY (together with the other key field), FOREIGN KEY -> topics)
+    user_id (PRIMARY KEY (together with the other key field), FOREIGN KEY -> users)
+
+topic_versions
+    id (PRIMARY KEY)
+    topic_id (FOREIGN KEY -> topics)
+    version_no
+    state
+    created_by (FOREIGN KEY -> users)
+    approved_by (FOREIGN KEY -> users)
+    created_at
+    published_at
+    -- UNIQUE together: topic_id, version_no
+
+topic_items
+    id (PRIMARY KEY)
+    topic_version_id (FOREIGN KEY -> topic_versions)
+    position
+    content_id (FOREIGN KEY -> content_items)
+    external_url
+
+5. OFFERINGS
+
+offerings
+    id (PRIMARY KEY)
+    institution_id (FOREIGN KEY -> institutions)
+    subject_id (FOREIGN KEY -> subjects)
+    term
+    cohort
+    faculty_id (FOREIGN KEY -> users)
+    co_author_id (FOREIGN KEY -> users)
+    created_at
+
+enrollments
+    offering_id (PRIMARY KEY (together with the other key field), FOREIGN KEY -> offerings)
+    student_id (PRIMARY KEY (together with the other key field), FOREIGN KEY -> users)
+    enrolled_at
+
+6. CLASSES AND ATTENDANCE
+
+class_sessions
+    id (PRIMARY KEY)
+    offering_id (FOREIGN KEY -> offerings)
+    topic_id (FOREIGN KEY -> topics)
+    title
+    mode
+    starts_at
+    ends_at
+    status
+    recording_id (FOREIGN KEY -> content_items)
+
+class_session_assets
+    session_id (PRIMARY KEY (together with the other key field), FOREIGN KEY -> class_sessions)
+    content_id (PRIMARY KEY (together with the other key field), FOREIGN KEY -> content_items)
+
+attendance
+    session_id (PRIMARY KEY (together with the other key field), FOREIGN KEY -> class_sessions)
+    student_id (PRIMARY KEY (together with the other key field), FOREIGN KEY -> users)
+    status
+    edited_by (FOREIGN KEY -> users)
+
+absence_alerts
+    id (PRIMARY KEY)
+    user_id (FOREIGN KEY -> users)
+    session_id (FOREIGN KEY -> class_sessions)
+    rule
+    status
+    created_at
+
+calendar_events
+    id (PRIMARY KEY)
+    institution_id (FOREIGN KEY -> institutions)
+    title
+    event_date
+    is_blackout
+    created_by (FOREIGN KEY -> users)
+
+7. ASSESSMENTS AND ASSIGNMENTS
+
+questions
+    id (PRIMARY KEY)
+    subject_id (FOREIGN KEY -> subjects)
+    topic_id (FOREIGN KEY -> topics)
+    created_by (FOREIGN KEY -> users)
+    body
+    options
+    correct_answer
+    marks
+    is_ai_draft
+
+assessments
+    id (PRIMARY KEY)
+    offering_id (FOREIGN KEY -> offerings)
+    title
+    opens_at
+    closes_at
+    window_status
+    in_mark_sheet
+
+assessment_questions
+    assessment_id (PRIMARY KEY (together with the other key field), FOREIGN KEY -> assessments)
+    question_id (PRIMARY KEY (together with the other key field), FOREIGN KEY -> questions)
+    position
+
+assessment_attempts
+    id (PRIMARY KEY)
+    assessment_id (FOREIGN KEY -> assessments)
+    student_id (FOREIGN KEY -> users)
+    answers
+    score
+    submitted_at
+    -- UNIQUE together: assessment_id, student_id
+
+assignments
+    id (PRIMARY KEY)
+    offering_id (FOREIGN KEY -> offerings)
+    title
+    brief
+    due_at
+    max_marks
+    in_mark_sheet
+
+assignment_criteria
+    id (PRIMARY KEY)
+    assignment_id (FOREIGN KEY -> assignments)
+    name
+    max_marks
+
+assignment_submissions
+    id (PRIMARY KEY)
+    assignment_id (FOREIGN KEY -> assignments)
+    student_id (FOREIGN KEY -> users)
+    text_answer
+    file_url
+    submitted_at
+    is_late
+    marks
+    graded_by (FOREIGN KEY -> users)
+    graded_at
+    -- UNIQUE together: assignment_id, student_id
+
+practical_logs
+    id (PRIMARY KEY)
+    student_id (FOREIGN KEY -> users)
+    offering_id (FOREIGN KEY -> offerings)
+    title
+    entry_date
+    notes
+    signed_off_by (FOREIGN KEY -> users)
+    signed_off_at
+
+8. CE AND CERTIFICATES
+
+ce_courses
+    id (PRIMARY KEY)
+    council_id (FOREIGN KEY -> councils)
+    title
+    credit_hours
+    content_id (FOREIGN KEY -> content_items)
+    created_at
+
+ce_enrollments
+    ce_course_id (PRIMARY KEY (together with the other key field), FOREIGN KEY -> ce_courses)
+    pharmacist_id (PRIMARY KEY (together with the other key field), FOREIGN KEY -> users)
+    progress_pct
+    completed_at
+
+certificates
+    id (PRIMARY KEY)
+    user_id (FOREIGN KEY -> users)
+    certificate_no (UNIQUE)
+    ce_course_id (FOREIGN KEY -> ce_courses)
+    offering_id (FOREIGN KEY -> offerings)
+    issuer_council_id (FOREIGN KEY -> councils)
+    issuer_institution_id (FOREIGN KEY -> institutions)
+    status
+    digilocker_status
+    issued_on
+    issued_by (FOREIGN KEY -> users)
+
+9. COMMUNICATION
+
+announcements
+    id (PRIMARY KEY)
+    author_id (FOREIGN KEY -> users)
+    source
+    title
+    body
+    attachment_url
+    priority
+    via_in_app
+    via_email
+    via_whatsapp
+    expires_at
+    created_at
+
+announcement_targets
+    id (PRIMARY KEY)
+    announcement_id (FOREIGN KEY -> announcements)
+    role
+    university_id (FOREIGN KEY -> universities)
+    council_id (FOREIGN KEY -> councils)
+    institution_id (FOREIGN KEY -> institutions)
+    offering_id (FOREIGN KEY -> offerings)
+
+announcement_reads
+    announcement_id (PRIMARY KEY (together with the other key field), FOREIGN KEY -> announcements)
+    user_id (PRIMARY KEY (together with the other key field), FOREIGN KEY -> users)
+    read_at
+
+messages
+    id (PRIMARY KEY)
+    sender_id (FOREIGN KEY -> users)
+    recipient_id (FOREIGN KEY -> users)
+    body
+    sent_at
+    read_at
+
+forum_posts
+    id (PRIMARY KEY)
+    offering_id (FOREIGN KEY -> offerings)
+    parent_id (FOREIGN KEY -> forum_posts)
+    author_id (FOREIGN KEY -> users)
+    title
+    body
+    created_at
+
+notifications
+    id (PRIMARY KEY)
+    user_id (FOREIGN KEY -> users)
+    feature
+    message
+    link
+    read_at
+    created_at
+
+notification_preferences
+    user_id (PRIMARY KEY (together with the other key field), FOREIGN KEY -> users)
+    channel (PRIMARY KEY (together with the other key field))
+    feature (PRIMARY KEY (together with the other key field))
+    enabled
+
+10. PLATFORM
+
+platform_settings
+    key (PRIMARY KEY)
+    value
+    updated_by (FOREIGN KEY -> users)
+    updated_at
+
+audit_log
+    id (PRIMARY KEY)
+    actor_id (FOREIGN KEY -> users)
+    action
+    target_type
+    target_id
+    target_label
+    university_id (FOREIGN KEY -> universities)
+    institution_id (FOREIGN KEY -> institutions)
+    ip_address
+    created_at
+
+activity_log
+    id (PRIMARY KEY)
+    user_id (FOREIGN KEY -> users)
+    university_id (FOREIGN KEY -> universities)
+    event
+    created_at
